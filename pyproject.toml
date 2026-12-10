@@ -12,6 +12,7 @@ dependencies = [
   "pillow",
   "psycopg2-binary",
   "pypdf",
+  "pyserial>=3.5",
   "python-dotenv",
   "python-multipart",
   "reportlab",

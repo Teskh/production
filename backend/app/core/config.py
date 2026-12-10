@@ -105,6 +105,21 @@ class Settings:
     zebra_printer_timeout_seconds: float = float(
         os.getenv("ZEBRA_PRINTER_TIMEOUT_SECONDS", "3")
     )
+    # ESP32 station light. Empty transport = feature off. Values: fake | serial | tcp.
+    station_light_transport: str = os.getenv("STATION_LIGHT_TRANSPORT", "").strip().lower()
+    station_light_serial_port: str = os.getenv("STATION_LIGHT_SERIAL_PORT", "").strip()
+    station_light_baudrate: int = int(os.getenv("STATION_LIGHT_BAUDRATE", "115200"))
+    station_light_tcp_host: str = os.getenv("STATION_LIGHT_TCP_HOST", "").strip()
+    station_light_tcp_port: int = int(os.getenv("STATION_LIGHT_TCP_PORT", "8765"))
+    station_light_tcp_token: str = os.getenv("STATION_LIGHT_TCP_TOKEN", "").strip()
+    station_light_station_id: int | None = (
+        int(os.getenv("STATION_LIGHT_STATION_ID", "").strip())
+        if os.getenv("STATION_LIGHT_STATION_ID", "").strip()
+        else None
+    )
+    station_light_station_label: str = os.getenv(
+        "STATION_LIGHT_STATION_LABEL", "Baliza ESP32"
+    ).strip()
     sys_admin_password: str | None = os.getenv("SYS_ADMIN_PASSWORD")
     microsoft_login_enabled: bool = (
         os.getenv("MICROSOFT_LOGIN_ENABLED", "true").lower() == "true"

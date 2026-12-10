@@ -35,6 +35,19 @@ The print dialog has no manual label-field controls. Missing data blocks printin
 and identifies the catalogue or work-order fields that need correction. Operators
 can choose the number of copies. All label values come from production data.
 
+## Multiwalls
+
+A multiwall with recorded walls (`PanelDefinition.multiwall_walls`) prints one label per
+wall, in WUP order. The wall code takes the Panel field, and a small line under it names the
+multiwall and the wall's position, for example `Multiwall 1 · 2/4`. The dialog shows
+**Todas (n)** plus one button per wall, so an operator can print or reprint a single wall.
+A request without `wall` prints every wall in one transmission, `copies` of each.
+
+Wall labels carry no area unless one is recorded for that wall in
+`PanelDefinition.multiwall_wall_areas` (House Configurator, "Area por pared"). A missing
+wall area does not block printing. Multiwalls without a wall list print a single label for
+the whole multiwall, as other panels do.
+
 ## Rendering and access
 
 The five main identification fields use large type. Area and date use
@@ -48,6 +61,13 @@ is Framing with role Panels. The backend also checks that the selected panel is
 available in the current station snapshot, including planned panels that do not
 yet have a PanelUnit. Print requests reload the source data and recheck access.
 Printing does not start tasks or advance production.
+
+Finished panels leave the work list, so the work list header has a **Reimprimir** link.
+It lists panels with a completed task at this station that are no longer there, newest
+first, 20 at a time with **Ver más**. A search box matches house, project, panel code and
+`MD<n>`. Choosing a panel opens the same label dialog. The operator decides when a label
+needs reprinting; the app does not record which labels printed. Preview and print accept
+these panels as well as the ones in the station snapshot.
 
 The printer receives ZPL over the existing configured TCP connection. A successful
 send confirms transmission, not paper output. A connection error asks the operator

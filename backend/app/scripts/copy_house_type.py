@@ -142,6 +142,8 @@ def _copy_house_type(
             panel_sequence_number=panel_def.panel_sequence_number,
             applicable_task_ids=copy.deepcopy(panel_def.applicable_task_ids),
             task_durations_json=copy.deepcopy(panel_def.task_durations_json),
+            multiwall_walls=copy.deepcopy(panel_def.multiwall_walls),
+            multiwall_wall_areas=copy.deepcopy(panel_def.multiwall_wall_areas),
         )
         db.add(new_panel)
         panel_refs.append((panel_def.id, new_panel))

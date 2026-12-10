@@ -1,6 +1,6 @@
 import sys
 import unittest
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,7 +23,8 @@ class PanelLabelsTests(unittest.TestCase):
     def setUp(self):
         self.panel = SimpleNamespace(id=210, house_type_id=17, sub_type_id=40,
             module_sequence_number=1, panel_code="C-09", group="Paneles de Cielo",
-            panel_length_m=Decimal("8.03"), panel_area=Decimal("26.34"))
+            panel_length_m=Decimal("8.03"), panel_area=Decimal("26.34"),
+            multiwall_walls=None, multiwall_wall_areas=None)
         self.records = {
             WorkUnit: SimpleNamespace(id=1207, work_order_id=517, module_number=1),
             PanelDefinition: self.panel,
@@ -100,6 +101,53 @@ class PanelLabelsTests(unittest.TestCase):
             self.assertIn("".join(f"_{byte:02X}" for byte in value.encode("utf-8")), zpl)
         self.assertNotIn("MUESTRA", zpl)
 
+    def use_multiwall(self):
+        self.panel.panel_code = "Multiwall 1"
+        self.panel.group = "Multiwalls"
+        self.panel.multiwall_walls = ["T-07", "T-09", "T-08"]
+
+    def test_multiwall_previews_one_wall_with_its_multiwall_and_position(self):
+        self.use_multiwall()
+        preview = panel_labels.load_preview(self.db, self.payload.model_copy(update={"wall": "t-09"}))
+        self.assertEqual(preview.data.description, "T-09")
+        self.assertEqual(preview.data.parent, "Multiwall 1 · 2/3")
+        self.assertEqual(preview.walls, ["T-07", "T-09", "T-08"])
+        self.assertIn("Multiwall 1 · 2/3", preview.svg)
+        # No area is recorded for the wall: the label omits it and still prints.
+        self.assertEqual(preview.data.area, "")
+        self.assertEqual(preview.missing_fields, [])
+        self.assertNotIn("Área", preview.svg)
+        self.assertNotIn("26.34", preview.svg)
+
+    def test_wall_area_is_printed_when_recorded(self):
+        self.use_multiwall()
+        self.panel.multiwall_wall_areas = {"T-09": 6.4}
+        preview = panel_labels.load_preview(self.db, self.payload.model_copy(update={"wall": "T-09"}))
+        self.assertEqual(preview.data.area, "6.40")
+        self.assertIn("6.40 m²", preview.svg)
+
+    def test_multiwall_without_chosen_wall_shows_first_and_prints_all(self):
+        self.use_multiwall()
+        self.assertEqual(panel_labels.load_preview(self.db, self.payload).data.description, "T-07")
+        previews = panel_labels.load_previews(self.db, self.payload)
+        self.assertEqual([p.data.description for p in previews], ["T-07", "T-09", "T-08"])
+        sent = {"sent": True, "message": "x", "bytes_sent": 1, "copies": 6}
+        with patch.object(panel_labels.label_printer, "send_zpl", return_value=sent) as send:
+            result = panel_labels.print_labels(previews, 2)
+        zpl, copies = send.call_args.args
+        self.assertEqual((zpl.count("^XA"), zpl.count("^PQ2,0,1,N"), copies), (3, 3, 6))
+        self.assertIn("3 etiquetas", result["message"])
+        one = panel_labels.load_previews(self.db, self.payload.model_copy(update={"wall": "T-08"}))
+        self.assertEqual([p.data.parent for p in one], ["Multiwall 1 · 3/3"])
+
+    def test_unknown_wall_is_rejected_and_plain_panels_ignore_walls(self):
+        with self.assertRaises(HTTPException) as raised:
+            panel_labels.load_preview(self.db, self.payload.model_copy(update={"wall": "T-07"}))
+        self.assertEqual(raised.exception.status_code, 409)
+        preview = panel_labels.load_preview(self.db, self.payload)
+        self.assertEqual((preview.data.parent, preview.walls), ("", []))
+        self.assertEqual(len(panel_labels.load_previews(self.db, self.payload)), 1)
+
 
 class WorkerLabelAccessTests(unittest.TestCase):
     def setUp(self):
@@ -127,10 +175,51 @@ class WorkerLabelAccessTests(unittest.TestCase):
         self.app.dependency_overrides[get_current_worker] = lambda: SimpleNamespace(id=1)
         self.app.dependency_overrides[get_current_worker_session] = lambda: SimpleNamespace(station_id=1)
         self.db.get.return_value = SimpleNamespace(id=1, name="Framing", role=StationRole.PANELS)
+        self.db.execute.return_value.first.return_value = None  # never worked at Framing
         with patch("app.api.routes.worker_station.station_snapshot", return_value=SimpleNamespace(work_items=[])):
             for action in ("preview", "print"):
                 response = self.client.post(f"/labels/worker/{action}", json=self.payload)
                 self.assertEqual(response.status_code, 409)
+
+    def use_framing(self):
+        self.app.dependency_overrides[get_current_worker] = lambda: SimpleNamespace(id=1)
+        self.app.dependency_overrides[get_current_worker_session] = lambda: SimpleNamespace(station_id=1)
+        self.db.get.return_value = SimpleNamespace(id=1, name="Framing", role=StationRole.PANELS)
+
+    def test_panel_finished_at_framing_can_be_reprinted(self):
+        self.use_framing()
+        self.db.execute.return_value.first.return_value = (99,)
+        preview = SimpleNamespace(data=None)
+        with patch("app.api.routes.worker_station.station_snapshot") as snapshot, \
+                patch.object(labels.panel_labels, "load_previews", return_value=[preview]) as load, \
+                patch.object(labels.panel_labels, "print_labels", return_value={"message": "ok", "sent": True, "bytes_sent": 10, "copies": 2}) as send:
+            response = self.client.post("/labels/worker/print", json={**self.payload, "copies": 2})
+        self.assertEqual(response.status_code, 200)
+        snapshot.assert_not_called()
+        load.assert_called_once()
+        send.assert_called_once_with([preview], 2)
+
+    def test_finished_panels_page_newest_first_with_more_flag(self):
+        self.use_framing()
+        row = lambda n: SimpleNamespace(  # noqa: E731
+            work_unit_id=n, panel_definition_id=210, panel_code=f"C-{n:02}", project_name="NOW",
+            house_identifier="NOW #113", module_number=1, finished_at=datetime(2026, 10, 23, 16, n),
+            _asdict=lambda n=n: {"work_unit_id": n, "panel_definition_id": 210, "panel_code": f"C-{n:02}",
+                                 "project_name": "NOW", "house_identifier": "NOW #113", "module_number": 1,
+                                 "finished_at": datetime(2026, 10, 23, 16, n)})
+        self.db.execute.return_value.all.return_value = [row(3), row(2), row(1)]
+        response = self.client.get("/labels/worker/finished-panels", params={"limit": 2, "q": "now c-0"})
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["has_more"])
+        self.assertEqual([item["panel_code"] for item in body["items"]], ["C-03", "C-02"])
+        self.assertEqual(body["items"][0]["finished_at"], "2026-10-23T16:03:00Z")
+
+    def test_finished_panels_require_framing(self):
+        self.app.dependency_overrides[get_current_worker] = lambda: SimpleNamespace(id=1)
+        self.app.dependency_overrides[get_current_worker_session] = lambda: SimpleNamespace(station_id=2)
+        self.db.get.return_value = SimpleNamespace(name="Mesa 1", role=StationRole.PANELS)
+        self.assertEqual(self.client.get("/labels/worker/finished-panels").status_code, 403)
 
 
 if __name__ == "__main__":

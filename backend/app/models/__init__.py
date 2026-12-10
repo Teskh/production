@@ -55,6 +55,7 @@ from app.models.qc import (
     QCTrigger,
 )
 from app.models.stations import Station
+from app.models.station_light import StationLightIncident
 from app.models.shift_estimates import ShiftEstimate
 from app.models.shift_estimate_worker_presence import ShiftEstimateWorkerPresence
 from app.models.tasks import (
@@ -125,6 +126,7 @@ __all__ = [
     "SafetyProtocolVersion",
     "Skill",
     "Station",
+    "StationLightIncident",
     "ShiftEstimate",
     "ShiftEstimateWorkerPresence",
     "TaskApplicability",

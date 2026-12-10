@@ -20,6 +20,7 @@ from app.services import company_access
 from app.services import backups as backup_service
 from app.services import shift_estimate_scheduler as shift_estimate_scheduler_service
 from app.services.panel_routing import install_stalled_panel_guard
+from app.services.station_light import service as station_light_service
 
 install_stalled_panel_guard(SessionLocal)
 
@@ -226,6 +227,21 @@ async def stop_shift_estimate_scheduler() -> None:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+
+
+@app.on_event("startup")
+async def start_station_light() -> None:
+    # The backend owns the board's serial port; a browser cannot open COM ports.
+    # Only one process may hold the port, so keep a single Uvicorn worker.
+    try:
+        station_light_service.init_service(settings, SessionLocal)
+    except Exception:  # pragma: no cover - never block the app on a missing board
+        logger.exception("Station light could not start")
+
+
+@app.on_event("shutdown")
+async def stop_station_light() -> None:
+    station_light_service.shutdown_service()
 
 
 @app.get("/health")

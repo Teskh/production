@@ -94,6 +94,10 @@ const ConditionDefs = lazyRoute(() => import('./pages/admin/config/ConditionDefs
 const PauseNoteDefs = lazyRoute(() => import('./pages/admin/config/PauseNoteDefs'));
 const Backups = lazyRoute(() => import('./pages/admin/config/Backups'));
 const Labels = lazyRoute(() => import('./pages/admin/config/Labels'));
+const StationLight = lazyRoute(() => import('./pages/admin/config/StationLight'));
+const StationLightDiagnostics = lazyRoute(
+  () => import('./pages/admin/config/StationLightDiagnostics'),
+);
 const QCChecks = lazyRoute(() => import('./pages/admin/quality/QCChecks'));
 const DaySummary = lazyRoute(() => import('./pages/utility/DaySummary'));
 const GeneralOverview = lazyRoute(() => import('./pages/utility/GeneralOverview'));
@@ -282,6 +286,14 @@ function App() {
           <Route
             path="labels"
             element={<SysadminOnlyRoute element={<Labels />} />}
+          />
+          <Route
+            path="station-light"
+            element={<SysadminOnlyRoute element={<StationLight />} />}
+          />
+          <Route
+            path="station-light/diagnostics"
+            element={<SysadminOnlyRoute element={<StationLightDiagnostics />} />}
           />
           
           {/* Dashboards */}

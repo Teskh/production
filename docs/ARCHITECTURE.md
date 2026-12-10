@@ -12,7 +12,8 @@ SCP is a single repository containing a FastAPI/PostgreSQL backend and a React f
 - Administration: personnel, stations, product definitions, task rules, permissions,
   backups, and dashboards.
 - Integrations: GeoVictoria attendance, BUK personnel data, RTSP camera feeds, PDF/Excel
-  reporting, and PostgreSQL backup/restore.
+  reporting, PostgreSQL backup/restore, and the ESP32 station light
+  (`docs/STATION_LIGHT.md`).
 
 ## Backend
 

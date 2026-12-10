@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Tags,
+  Siren,
 } from 'lucide-react';
 import clsx from 'clsx';
 import {
@@ -149,6 +150,13 @@ const AdminLayout: React.FC = () => {
         { id: 'pause-note-defs', name: 'Pausas y Comentarios', path: '/admin/pause-note-defs', icon: FileText },
         { id: 'backups', name: 'Respaldos', path: '/admin/backups', icon: Database, sysadminOnly: true },
         { id: 'labels', name: 'Etiquetas', path: '/admin/labels', icon: Tags, sysadminOnly: true },
+        {
+          id: 'station-light',
+          name: 'Baliza de estación',
+          path: '/admin/station-light',
+          icon: Siren,
+          sysadminOnly: true,
+        },
       ],
     },
   ];

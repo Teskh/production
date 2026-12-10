@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { PanelLabelDialog } from '../../components/PanelLabel';
+import { PanelLabelDialog, PanelReprintDialog } from '../../components/PanelLabel';
 import type { PanelLabelTarget } from '../../components/PanelLabel';
 import { useNavigate } from 'react-router-dom';
 import type { StationContext } from '../../utils/stationContext';
@@ -376,6 +376,7 @@ const StationWorkspace: React.FC = () => {
   const [snapshot, setSnapshot] = useState<StationSnapshot | null>(null);
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null);
   const [labelTarget, setLabelTarget] = useState<PanelLabelTarget | null>(null);
+  const [reprintOpen, setReprintOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -631,6 +632,9 @@ const StationWorkspace: React.FC = () => {
   const workItems = useMemo(() => snapshot?.work_items ?? [], [snapshot?.work_items]);
   const isW1 = selectedStation?.role === 'Panels' && selectedStation.sequence_order === 1;
   const isMagazineStation = selectedStation?.role === 'Magazine';
+  const isFramingWorker = Boolean(
+    worker && selectedStation?.role === 'Panels' && selectedStation.name.trim().toLowerCase() === 'framing'
+  );
   const plannedTotalOverride = snapshot?.planned_total_count;
   const { recommendedItem, inProgressItems, plannedItems, otherItems, plannedTotalCount } =
     useMemo(() => {
@@ -2516,12 +2520,22 @@ const StationWorkspace: React.FC = () => {
         <aside className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-700">Lista de trabajo</h2>
-            <button
-              onClick={refreshSnapshot}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-800"
-            >
-              Actualizar
-            </button>
+            <div className="flex items-center gap-4">
+              {isFramingWorker && (
+                <button
+                  onClick={() => setReprintOpen(true)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800"
+                >
+                  <Printer className="h-3.5 w-3.5" aria-hidden="true" /> Reimprimir
+                </button>
+              )}
+              <button
+                onClick={refreshSnapshot}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-800"
+              >
+                Actualizar
+              </button>
+            </div>
           </div>
           <div className="mt-4 space-y-3">
             {snapshotLoading && (
@@ -2650,7 +2664,7 @@ const StationWorkspace: React.FC = () => {
                     </div>
                   )}
                 </div>
-                {worker && selectedStation?.role === 'Panels' && selectedStation.name.trim().toLowerCase() === 'framing' && selectedWorkItem.panel_definition_id && (
+                {isFramingWorker && selectedWorkItem.panel_definition_id && (
                   <button aria-label="Imprimir etiqueta" title="Imprimir etiqueta" className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-700 text-white hover:bg-blue-800"
                     onClick={() => setLabelTarget({ work_unit_id: selectedWorkItem.work_unit_id, panel_definition_id: selectedWorkItem.panel_definition_id! })}>
                     <Printer size={24} aria-hidden="true" />
@@ -2851,6 +2865,7 @@ const StationWorkspace: React.FC = () => {
       )}
 
       {labelTarget && <PanelLabelDialog target={labelTarget} onClose={() => setLabelTarget(null)} />}
+      {reprintOpen && <PanelReprintDialog onClose={() => setReprintOpen(false)} />}
       {activeModal === 'pause' && selectedTask && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-gray-900/40" onClick={closeModal} />

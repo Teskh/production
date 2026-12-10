@@ -81,6 +81,20 @@ cd ui && npm run lint && npm run build
 PYTHONPATH=backend uv run alembic -c backend/alembic.ini upgrade head
 ```
 
+### Multiwall wall backfill
+
+Migration `0055_panel_multiwall_walls` adds the empty `multiwall_walls` field. The wall
+lists researched from the current Weinmann WUP files are in
+`backend/app/scripts/multiwall_walls_backfill.json`. Each entry names its source WUP. Entries
+match catalogue panels by house type, subtype, module and panel code, not by id. Run the
+script without `--apply` first and review the report. It never replaces walls an admin
+already entered unless `--overwrite` is passed:
+
+```bash
+cd backend && uv run python -m app.scripts.backfill_multiwall_walls
+cd backend && uv run python -m app.scripts.backfill_multiwall_walls --apply
+```
+
 ## Production build and server
 
 ```bash
@@ -239,6 +253,16 @@ or house-number data must be corrected in the catalogue or work order. The admin
 the most recent task activity, with a panel-unit fallback when no activity exists.
 Until `ZEBRA_PRINTER_HOST` is set, preview remains available and print actions report that
 the printer is not configured. See `docs/PANEL_LABELS.md` for field sources and access rules.
+
+## ESP32 station light
+
+The Baliza de estación admin page drives an ESP32 traffic light through the backend.
+It is off until `STATION_LIGHT_TRANSPORT` is set in the ignored root or `backend/.env`:
+`fake` (simulator, no hardware), `serial` (USB, with `STATION_LIGHT_SERIAL_PORT=COM5`), or
+`tcp` (Wi-Fi firmware). Apply migration `0054_station_light_incidents` and restart the backend.
+Run a single Uvicorn worker while it is enabled, because only one process can hold the
+serial port. See `docs/STATION_LIGHT.md` for the protocol, the test page and the hardware
+safety checks.
 
 ## Maintenance example
 

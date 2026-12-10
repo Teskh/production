@@ -59,6 +59,10 @@ class PanelDefinition(Base):
     task_durations_json: Mapped[list[float | None] | None] = mapped_column(
         JSONB, nullable=True
     )
+    # Wall codes a multiwall is built from, in WUP (ELN) order, e.g. ["T-07", "T-06"].
+    multiwall_walls: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    # Optional area in m² per wall code, e.g. {"T-07": 6.4}; walls without one are absent.
+    multiwall_wall_areas: Mapped[dict[str, float] | None] = mapped_column(JSONB, nullable=True)
     archived_at: Mapped[datetime | None] = mapped_column(
         DateTime, nullable=True, index=True
     )

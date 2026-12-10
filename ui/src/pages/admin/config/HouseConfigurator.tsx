@@ -49,6 +49,8 @@ type PanelDefinition = {
   panel_length_m: number | null;
   applicable_task_ids: number[] | null;
   task_durations_json: Array<number | null> | null;
+  multiwall_walls: string[] | null;
+  multiwall_wall_areas: Record<string, number> | null;
   panel_sequence_number: number | null;
   archived_at: string | null;
   archived_by_user_id: number | null;
@@ -118,6 +120,8 @@ type PanelDraft = {
   panel_code: string;
   panel_area: string;
   panel_length_m: string;
+  multiwall_walls: string;
+  multiwall_wall_areas: Record<string, string>;
   sub_type_id: number | null;
   applicable_task_ids: Set<number>;
   task_durations: Record<number, string>;
@@ -164,6 +168,15 @@ const PANEL_GROUPS = [
   'Otros',
   'Multiwalls',
 ];
+
+const MULTIWALL_GROUP = 'Multiwalls';
+
+// Wall codes are typed as a list such as "T-06, T-07" (commas, semicolons, + or new lines).
+const parseMultiwallWalls = (value: string): string[] =>
+  value
+    .split(/[,;+\n]/)
+    .map((code) => code.trim().replace(/\s+/g, ' ').toUpperCase())
+    .filter(Boolean);
 
 const emptyDraft = (): HouseTypeDraft => ({
   name: '',
@@ -377,6 +390,10 @@ const buildPanelDraft = (
     panel_code: panel?.panel_code ?? '',
     panel_area: formatOptionalNumber(panel?.panel_area),
     panel_length_m: formatOptionalNumber(panel?.panel_length_m),
+    multiwall_walls: (panel?.multiwall_walls ?? []).join(', '),
+    multiwall_wall_areas: Object.fromEntries(
+      Object.entries(panel?.multiwall_wall_areas ?? {}).map(([code, area]) => [code, formatOptionalNumber(area)])
+    ),
     sub_type_id: panel?.sub_type_id ?? null,
     applicable_task_ids: resolvedApplicableTaskIds ?? buildApplicableTaskSet(panel, taskIds),
     task_durations: buildDurationsMap(panel, tasks),
@@ -1566,6 +1583,23 @@ const HouseConfigurator: React.FC = () => {
       return;
     }
 
+    const multiwallWalls = parseMultiwallWalls(panelDraft.multiwall_walls);
+    if (new Set(multiwallWalls).size !== multiwallWalls.length) {
+      setPanelMessage('Hay paredes repetidas en el multiwall.');
+      setPanelSaving(false);
+      return;
+    }
+    const multiwallWallAreas: Record<string, number> = {};
+    for (const code of multiwallWalls) {
+      const wallArea = parseOptionalNumber(panelDraft.multiwall_wall_areas[code] ?? '');
+      if (wallArea === 'invalid' || wallArea === 0) {
+        setPanelMessage(`El area de la pared ${code} debe ser un numero positivo.`);
+        setPanelSaving(false);
+        return;
+      }
+      if (wallArea !== null) multiwallWallAreas[code] = wallArea;
+    }
+
 	    const taskPayload = buildTaskPayload(panelDraft.applicable_task_ids, panelDraft.task_durations);
 	    if ('error' in taskPayload) {
 	      setPanelMessage(taskPayload.error ?? 'Error al validar tareas del panel.');
@@ -1581,6 +1615,8 @@ const HouseConfigurator: React.FC = () => {
       panel_code: panelCode,
       panel_area: areaValue,
       panel_length_m: lengthValue,
+      multiwall_walls: multiwallWalls.length > 0 ? multiwallWalls : null,
+      multiwall_wall_areas: Object.keys(multiwallWallAreas).length > 0 ? multiwallWallAreas : null,
       applicable_task_ids: taskPayload.applicable_task_ids,
       task_durations_json: taskPayload.task_durations_json,
     };
@@ -2533,6 +2569,8 @@ const HouseConfigurator: React.FC = () => {
                         const subtypeLabel = panel.sub_type_id ? subtypeNameById.get(panel.sub_type_id) : null;
                         const hasArea = panel.panel_area !== null && panel.panel_area !== undefined;
                         const hasLength = panel.panel_length_m !== null && panel.panel_length_m !== undefined;
+                        const walls = panel.multiwall_walls ?? [];
+                        const isMultiwall = panel.group === MULTIWALL_GROUP || walls.length > 0;
 
                         return (
                           <div
@@ -2561,6 +2599,11 @@ const HouseConfigurator: React.FC = () => {
                                  {!hasArea && !hasLength && (
                                    <span className="italic text-gray-400">Sin geometria</span>
                                  )}
+                                 {isMultiwall && (walls.length > 0 ? (
+                                   <span className="text-gray-700">Paredes: {walls.join(' · ')}</span>
+                                 ) : (
+                                   <span className="italic text-amber-700">Sin paredes registradas</span>
+                                 ))}
                               </div>
                             </div>
                             
@@ -2947,6 +2990,58 @@ const HouseConfigurator: React.FC = () => {
                     />
                   </label>
                 </div>
+                {(panelDraft.group === MULTIWALL_GROUP || panelDraft.multiwall_walls.trim() !== '') && (
+                  <label className="block text-sm text-[var(--ink-muted)]">
+                    Paredes del multiwall
+                    <input
+                      className="mt-2 w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm"
+                      value={panelDraft.multiwall_walls}
+                      placeholder="T-06, T-07, T-08"
+                      onChange={(event) =>
+                        setPanelDraft((prev) =>
+                          prev ? { ...prev, multiwall_walls: event.target.value } : prev
+                        )
+                      }
+                    />
+                    <span className="mt-1 block text-xs">
+                      Codigos separados por coma, en el orden del WUP.
+                    </span>
+                  </label>
+                )}
+                {parseMultiwallWalls(panelDraft.multiwall_walls).length > 0 && (
+                  <fieldset className="text-sm text-[var(--ink-muted)]">
+                    <legend>Area por pared (m2), opcional</legend>
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {parseMultiwallWalls(panelDraft.multiwall_walls).map((code) => (
+                        <label key={code} className="flex items-center gap-2 text-xs">
+                          <span className="w-14 flex-none font-semibold text-[var(--ink)]">{code}</span>
+                          <input
+                            className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm"
+                            inputMode="decimal"
+                            aria-label={`Area de la pared ${code}`}
+                            value={panelDraft.multiwall_wall_areas[code] ?? ''}
+                            onChange={(event) =>
+                              setPanelDraft((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      multiwall_wall_areas: {
+                                        ...prev.multiwall_wall_areas,
+                                        [code]: event.target.value,
+                                      },
+                                    }
+                                  : prev
+                              )
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <span className="mt-1 block text-xs">
+                      Si se registra, aparece en la etiqueta de esa pared.
+                    </span>
+                  </fieldset>
+                )}
                 <label className="text-sm text-[var(--ink-muted)]">
                   Subtipo
                   <select

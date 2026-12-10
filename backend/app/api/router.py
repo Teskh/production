@@ -30,6 +30,7 @@ from app.api.routes import (
     qc_complaints,
     qc_runtime,
     shift_estimates,
+    station_light,
     stations,
     task_analysis,
     task_corrections,
@@ -74,6 +75,9 @@ api_router.include_router(
 api_router.include_router(labels.router, prefix="/labels", tags=["labels"])
 api_router.include_router(workers.router, prefix="/workers", tags=["workers"])
 api_router.include_router(stations.router, prefix="/stations", tags=["stations"])
+api_router.include_router(
+    station_light.router, prefix="/station-light", tags=["station-light"]
+)
 api_router.include_router(pause_reasons.router, prefix="/pause-reasons", tags=["pause-reasons"])
 api_router.include_router(comment_templates.router, prefix="/comment-templates", tags=["comment-templates"])
 api_router.include_router(conditions.router, prefix="/conditions", tags=["conditions"])

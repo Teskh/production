@@ -54,6 +54,8 @@ Es una parte de la casa que se fabrica y se sigue por separado. La aplicación i
 
 Es una pieza que pertenece a un módulo. Cada panel tiene un código, un grupo y, opcionalmente, una superficie y un largo. Un módulo puede tener paneles de piso, cielo, perímetro, tabiques interiores, vigas cajón, multiwalls u otros grupos.
 
+Un multiwall es un panel que se arma en la línea Weinmann como una sola pieza, pero que está formado por varias paredes, por ejemplo T-06, T-07, T-08 y T-09. En el configurador de casas, el campo **Paredes del multiwall** guarda esos códigos en el orden del WUP. La lista de paneles muestra las paredes de cada multiwall y marca los que aún no las tienen registradas.
+
 ### Estación
 
 Es un lugar de trabajo. Puede ser una estación de paneles, una estación de apoyo o una estación de armado y terminaciones. Las estaciones de armado están ordenadas dentro de una línea de producción.
