@@ -10,3 +10,4 @@ reportlab
 openpyxl
 pillow
 pypdf
+truststore>=0.10
